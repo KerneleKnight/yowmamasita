@@ -1,12 +1,14 @@
 package com.cassandraguide.clients;
 
 import com.datastax.driver.core.Cluster;
+import com.datastax.driver.core.QueryTrace;
 import com.datastax.driver.core.ResultSet;
 import com.datastax.driver.core.Row;
 import com.datastax.driver.core.Session;
 import com.datastax.driver.core.SimpleStatement;
 import com.datastax.driver.core.utils.UUIDs;
 
+import java.text.SimpleDateFormat;
 import java.util.UUID;
 
 public class SimpleStatementExample {
@@ -38,6 +40,8 @@ public class SimpleStatementExample {
 		// create parameterized SELECT statement
 		SimpleStatement hotelSelect = session.newSimpleStatement(
 				"SELECT * FROM hotels WHERE id=?", uuid);
+		hotelSelect.enableTracing();
+		
 		
 		ResultSet hotelSelectResult = session.execute(hotelSelect);
 		
@@ -46,11 +50,27 @@ public class SimpleStatementExample {
 		System.out.println(hotelSelectResult.wasApplied());
 		System.out.println(hotelSelectResult.getExecutionInfo());
 		System.out.println(hotelSelectResult.getExecutionInfo().getIncomingPayload());
+		System.out.println(hotelSelectResult.getExecutionInfo().getQueryTrace());
 		
 		// print results
 		for (Row row : hotelSelectResult) {
-			System.out.format("id: %s, name: %s, phone: %s\n", row.getString("id"), row.getString("name"), row.getString("phone"));
+			System.out.format("id: %s, name: %s, phone: %s\n\n", row.getUUID("id"), row.getString("name"), row.getString("phone"));
 		}
+		
+		SimpleDateFormat dateFormat = new SimpleDateFormat("HH:mm:ss.SSS");
+		QueryTrace queryTrace = hotelSelectResult.getExecutionInfo().getQueryTrace();
+		System.out.printf("Trace id: %s\n\n", queryTrace.getTraceId());
+		System.out.printf("%-42s | %-12s | %-10s \n", "activity",
+		   "timestamp", "source");
+		System.out.println("-------------------------------------------+--------------+------------");
+		      
+		for (QueryTrace.Event event : queryTrace.getEvents()) {
+		  System.out.printf("%42s | %12s | %10s\n",     
+		     event.getDescription(),
+		     dateFormat.format((event.getTimestamp())),
+		     event.getSource());
+		}
+
 		
 		// close and exit
 		cluster.close();
